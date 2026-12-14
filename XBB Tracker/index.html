@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat daily tracker</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2a531">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf2,#1d1712);--card:light-dark(#ffffff,#2a221b);--ink:light-dark(#2a1d14,#f4eadf);--mute:light-dark(#6f5e50,#bba996);--line:light-dark(#ecdfcf,#3e3329);--sun:light-dark(#f2a531,#c98418);--plum:light-dark(#7a2e5c,#e59bc8);--plumbg:light-dark(#f6e6ef,#3d2433);--bad:light-dark(#b3261e,#ff8a80);--good:light-dark(#2e6b3a,#8fd19e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
+header{background:var(--sun);color:#2a1d14;padding:20px 16px 0}
+.wrap{max-width:760px;margin:0 auto}
+.top{display:flex;align-items:flex-end;gap:12px;justify-content:space-between}
+.top h1{font-size:clamp(30px,7vw,44px)}
+.top p{margin:4px 0 14px;font-weight:600}
+.cat{width:110px;flex:none;display:block}
+nav{display:flex;gap:4px}
+nav button{flex:1;border:0;background:transparent;padding:12px 8px;font-weight:700;border-radius:14px 14px 0 0;min-height:44px;color:#2a1d14}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px;padding-bottom:60px}
+.datebar{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.datebar input{flex:1;height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 10px;font-size:16px}
+.icon{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:20px;font-weight:700;flex:none}
+.status{font-size:14px;color:var(--mute);margin:-6px 0 12px;min-height:21px}
+.status.warn{color:var(--bad)}
+section.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+section.card h2{font-size:22px;margin-bottom:10px}
+.f{margin:12px 0 0}
+.f>label,.f>.l{display:block;font-weight:700;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button,.scale button{border:2px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:44px;font-weight:600}
+.chips button[aria-pressed=true],.scale button[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:var(--card)}
+.scale{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.scale button{border-radius:12px;padding:8px 0;font-size:18px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.count{display:flex;align-items:center;gap:14px}
+.count output{font:600 32px Fredoka,sans-serif;min-width:1.5em;text-align:center}
+input[type=text],input[type=number],textarea{width:100%;border:2px solid var(--line);border-radius:12px;background:transparent;padding:10px 12px;font-size:16px}
+textarea{min-height:84px;resize:vertical}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.chk input{width:24px;height:24px;accent-color:var(--plum)}
+.clean{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.clean label{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px;font-weight:600}
+.clean input{width:24px;height:24px;accent-color:var(--plum);flex:none}
+.clean small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.clean small.over{color:var(--bad);font-weight:700}
+.seg{display:flex;gap:6px;margin-bottom:14px}
+.seg button{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.tile b{display:block;font:600 34px/1.1 Fredoka,sans-serif}
+.tile span{font-size:14px;color:var(--mute)}
+.tile em{font-style:normal;font-weight:700;font-size:14px}
+.up{color:var(--bad)}.down{color:var(--good)}
+.rows{display:grid;gap:2px}
+.row{display:grid;grid-template-columns:4.6em minmax(0,1fr) minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.row.h{font-weight:700;color:var(--mute);border:0}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--plum);border-radius:6px}
+.bar.s i{background:var(--sun)}
+.vm{color:var(--bad);font-weight:700;letter-spacing:1px}
+.hist{display:grid;gap:10px}
+.hist article{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.hist h3{font-size:18px;display:flex;justify-content:space-between;gap:8px}
+.hist p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.hist button{border:0;background:none;color:var(--plum);font-weight:700;padding:0;min-height:32px}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.btn{border:2px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
+.btn.o{background:transparent;color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>Cat daily tracker</h1><p>Itch, food, water, tummy and chores</p></div>
+    <svg class="cat" viewBox="0 0 120 100" aria-hidden="true">
+<path d="M22 96c-4-30 4-52 20-62l-6-26 20 16c3-.6 6-.8 9-.8s6 .2 9 .8l20-16-6 26c16 10 24 32 20 62z" fill="#9a6532" stroke="#3b2412" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M40 15l5 13M80 15l-5 13" stroke="#e8b98a" stroke-width="4" stroke-linecap="round"/>
+<path d="M51 30l4 9 5-7 5 7 4-9" fill="none" stroke="#4a2a12" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M60 22v10M37 42c-4 2-7 5-9 9M83 42c4 2 7 5 9 9M30 62c-3 2-5 4-6 7M90 62c3 2 5 4 6 7M27 80c4 0 8 1 11 3M93 80c-4 0-8 1-11 3M35 92c3-2 7-3 10-3M85 92c-3-2-7-3-10-3" fill="none" stroke="#4a2a12" stroke-width="3.5" stroke-linecap="round"/>
+<ellipse cx="60" cy="74" rx="17" ry="12" fill="#e8c9a0"/>
+<ellipse cx="47" cy="56" rx="6.5" ry="7.5" fill="#f2c94c" stroke="#3b2412" stroke-width="1.5"/><ellipse cx="73" cy="56" rx="6.5" ry="7.5" fill="#f2c94c" stroke="#3b2412" stroke-width="1.5"/>
+<ellipse cx="47" cy="57" rx="2" ry="5" fill="#1f140b"/><ellipse cx="73" cy="57" rx="2" ry="5" fill="#1f140b"/>
+<path d="M55.5 68h9l-4.5 5z" fill="#c9767e"/><path d="M60 73v3m0 0c-2 3-5 3-7 1m7-1c2 3 5 3 7 1" fill="none" stroke="#3b2412" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M44 72l-20-4M44 76l-19 3M76 72l20-4M76 76l19 3" stroke="#fff7ec" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="day" aria-selected="true">Daily log</button>
+    <button role="tab" data-tab="trend" aria-selected="false">Trends</button>
+    <button role="tab" data-tab="hist" aria-selected="false">History</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div id="v-day">
+    <div class="datebar">
+      <button class="icon" id="prev" aria-label="Previous day">‹</button>
+      <input type="date" id="date" aria-label="Day">
+      <button class="icon" id="next" aria-label="Next day">›</button>
+    </div>
+    <div class="status" id="status">Connecting…</div>
+    <form id="form" autocomplete="off"></form>
+  </div>
+
+  <div id="v-trend" hidden>
+    <div class="seg" id="range">
+      <button data-n="14" aria-pressed="true">14 days</button>
+      <button data-n="30" aria-pressed="false">30 days</button>
+      <button data-n="90" aria-pressed="false">90 days</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <section class="card"><h2>Itch by day</h2>
+      <div class="rows" id="rows"></div>
+      <p class="note">Purple: ear scratching. Yellow: body itch. Red marks: vomiting episodes. 0 is none, 5 is constant.</p>
+    </section>
+    <section class="card"><h2>Cleaning, last done</h2><div class="clean" id="lastdone"></div></section>
+  </div>
+
+  <div id="v-hist" hidden>
+    <div class="act">
+      <button class="btn" id="csv">Download CSV</button>
+      <button class="btn o" id="copy">Copy CSV</button>
+    </div>
+    <p class="note" id="histnote"></p>
+    <div class="hist" id="hist"></div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+{
+const SECTIONS=[
+ {t:'Itch & ears',f:[
+  {id:'ear',l:'Ear scratching / head shaking',k:'scale'},
+  {id:'skin',l:'Body itch, licking or overgrooming',k:'scale'},
+  {id:'earlook',l:'How the ears look',k:'multi',o:['Clean','Waxy','Red','Dark discharge','Smelly','Swollen']},
+  {id:'skinlook',l:'Skin & coat',k:'multi',o:['Normal','Scabs','Bald patch','Redness','Dandruff']}]},
+ {t:'Food',f:[
+  {id:'food',l:'How much she ate',k:'one',o:['None','A little','About half','Most','All']},
+  {id:'foodwhat',l:'What she ate',k:'text',ph:'Brand, flavour, treats'},
+  {id:'newfood',l:'New food or treat introduced today',k:'check'}]},
+ {t:'Water',f:[
+  {id:'water',l:'Water intake',k:'one',o:['Less than usual','Normal','More than usual']},
+  {id:'waterml',l:'Measured amount in ml (optional)',k:'num'}]},
+ {t:'Vomiting',f:[
+  {id:'vomit',l:'Times vomited',k:'count'},
+  {id:'vomitkind',l:'What came up',k:'multi',o:['Hairball','Undigested food','Bile / yellow','Foam','Grass']},
+  {id:'vomitnote',l:'When / after what',k:'text',ph:'e.g. 20 min after breakfast'}]},
+ {t:'Behaviour & litter',f:[
+  {id:'energy',l:'Energy',k:'one',o:['Very low','Low','Normal','High']},
+  {id:'mood',l:'Behaviour seen',k:'multi',o:['Playful','Affectionate','Hiding','Irritable','Restless','Vocal','Sleeping more']},
+  {id:'stool',l:'Stool',k:'one',o:['Normal','Soft','Diarrhoea','Hard','None']}]},
+ {t:'Meds & notes',f:[
+  {id:'meds',l:'Medication or treatment given',k:'text',ph:'e.g. ear drops, antihistamine'},
+  {id:'notes',l:'Other notes',k:'area'}]}
+];
+const CLEAN=[
+ {id:'scoop',l:'Litter scooped',every:1},
+ {id:'litter',l:'Litter fully changed',every:14},
+ {id:'bowls',l:'Food & water bowls washed',every:1},
+ {id:'ears',l:'Ears cleaned',every:7},
+ {id:'brush',l:'Brushed',every:3},
+ {id:'nails',l:'Nails trimmed',every:14}
+];
+const FIELDS=SECTIONS.flatMap(s=>s.f);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const nice=s=>parse(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const today=()=>ymd(new Date());
+
+let date=today(),days={},db=null,local=false,range=14;
+
+/* ---------- form ---------- */
+const ctl=f=>{
+ if(f.k==='scale')return `<div class="scale">${[0,1,2,3,4,5].map(v=>`<button type="button" data-f="${f.id}" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div><div class="ends"><span>None</span><span>Constant</span></div>`;
+ if(f.k==='one'||f.k==='multi')return `<div class="chips">${f.o.map(v=>`<button type="button" data-f="${f.id}" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('')}</div>`;
+ if(f.k==='count')return `<div class="count"><button type="button" class="icon" data-f="${f.id}" data-d="-1" aria-label="One less">−</button><output id="o-${f.id}">0</output><button type="button" class="icon" data-f="${f.id}" data-d="1" aria-label="One more">+</button></div>`;
+ if(f.k==='text')return `<input type="text" id="i-${f.id}" data-f="${f.id}" placeholder="${esc(f.ph||'')}">`;
+ if(f.k==='num')return `<input type="number" inputmode="numeric" min="0" id="i-${f.id}" data-f="${f.id}">`;
+ if(f.k==='area')return `<textarea id="i-${f.id}" data-f="${f.id}"></textarea>`;
+ return '';
+};
+$('#form').innerHTML=SECTIONS.map(s=>`<section class="card"><h2>${s.t}</h2>${s.f.map(f=>f.k==='check'
+  ?`<div class="f"><label class="chk"><input type="checkbox" id="i-${f.id}" data-f="${f.id}">${f.l}</label></div>`
+  :`<div class="f"><${f.k==='text'||f.k==='num'||f.k==='area'?`label for="i-${f.id}"`:'div class="l"'}>${f.l}</${f.k==='text'||f.k==='num'||f.k==='area'?'label':'div'}>${ctl(f)}</div>`).join('')}</section>`).join('')
+ +`<section class="card"><h2>Cleaning today</h2><div class="clean">${CLEAN.map(c=>`<label><input type="checkbox" data-c="${c.id}"><span>${c.l}<small id="ld-${c.id}"></small></span></label>`).join('')}</div></section>`;
+
+let cur={};
+function fill(){
+ const d=days[date]||{};cur=JSON.parse(JSON.stringify(d));
+ const act=document.activeElement;
+ for(const f of FIELDS){
+  const v=d[f.id];
+  if(f.k==='scale'||f.k==='one')document.querySelectorAll(`[data-f="${f.id}"][data-v]`).forEach(b=>b.setAttribute('aria-pressed',String(v!=null&&String(v)===b.dataset.v)));
+  else if(f.k==='multi')document.querySelectorAll(`[data-f="${f.id}"][data-v]`).forEach(b=>b.setAttribute('aria-pressed',String((v||[]).includes(b.dataset.v))));
+  else if(f.k==='count')$('#o-'+f.id).textContent=v||0;
+  else if(f.k==='check')$('#i-'+f.id).checked=!!v;
+  else{const el=$('#i-'+f.id);if(el!==act)el.value=v??''}
+ }
+ const c=d.clean||{};
+ document.querySelectorAll('[data-c]').forEach(el=>el.checked=!!c[el.dataset.c]);
+ lastDone();
+}
+function lastDone(){
+ for(const c of CLEAN){
+  const n=since(c.id,date),el=$('#ld-'+c.id);
+  if(!el)continue;
+  if(days[date]?.clean?.[c.id]){el.textContent='Done today';el.className=''}
+  else if(n==null){el.textContent='Not logged yet';el.className=''}
+  else{el.textContent=n===0?'Done today':`${n} day${n>1?'s':''} ago`;el.className=n>=c.every+ (c.every>1?0:1)?'over':''}
+ }
+}
+function since(id,ref){
+ const ks=Object.keys(days).filter(k=>k<=ref&&days[k].clean?.[id]).sort();
+ if(!ks.length)return null;
+ return Math.round((parse(ref)-parse(ks[ks.length-1]))/864e5);
+}
+
+$('#form').addEventListener('submit',e=>e.preventDefault());
+$('#form').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-f]');if(!b)return;
+ const f=FIELDS.find(x=>x.id===b.dataset.f);
+ if(f.k==='scale'){const v=+b.dataset.v;cur[f.id]=cur[f.id]===v?null:v}
+ else if(f.k==='one'){cur[f.id]=cur[f.id]===b.dataset.v?null:b.dataset.v}
+ else if(f.k==='multi'){const a=new Set(cur[f.id]||[]);a.has(b.dataset.v)?a.delete(b.dataset.v):a.add(b.dataset.v);cur[f.id]=[...a]}
+ else if(f.k==='count'){cur[f.id]=Math.max(0,(cur[f.id]||0)+ +b.dataset.d)}
+ commit();
+});
+$('#form').addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.c){cur.clean={...(cur.clean||{}),[t.dataset.c]:t.checked};commit();return}
+ const f=FIELDS.find(x=>x.id===t.dataset.f);if(!f)return;
+ if(f.k==='check')cur[f.id]=t.checked;
+ else if(f.k==='num')cur[f.id]=t.value===''?null:+t.value;
+ else cur[f.id]=t.value;
+ commit(f.k==='text'||f.k==='area'||f.k==='num'?700:0);
+});
+
+/* ---------- saving ---------- */
+let timer=null,busy=false,pending=null;
+function commit(delay=0){
+ cur.updated=Date.now();
+ days[date]=JSON.parse(JSON.stringify(cur));
+ paintButtons();lastDone();
+ setStatus('Saving…');
+ clearTimeout(timer);
+ const d=date,data=days[d];
+ timer=setTimeout(()=>{timer=null;save(d,data)},delay);
+}
+function paintButtons(){
+ for(const f of FIELDS){
+  const v=cur[f.id];
+  if(f.k==='scale'||f.k==='one')document.querySelectorAll(`[data-f="${f.id}"][data-v]`).forEach(b=>b.setAttribute('aria-pressed',String(v!=null&&String(v)===b.dataset.v)));
+  if(f.k==='multi')document.querySelectorAll(`[data-f="${f.id}"][data-v]`).forEach(b=>b.setAttribute('aria-pressed',String((v||[]).includes(b.dataset.v))));
+  if(f.k==='count')$('#o-'+f.id).textContent=v||0;
+ }
+}
+async function save(d,data){
+ if(busy){pending=[d,data];return}
+ busy=true;
+ try{
+  if(db){
+   const r=await fetch(db.url+'/rest/v1/days',{method:'POST',headers:{...db.h,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:d,data,updated_at:new Date().toISOString()}])});
+   if(!r.ok)throw new Error(r.status);
+  }
+  else{try{localStorage.setItem('cattracker-days',JSON.stringify(days))}catch(e){}}
+  setStatus(db?'Saved and synced':'Saved on this device only (sync unavailable)',!db);
+ }catch(e){setStatus('Could not save — check your connection, then tap any field again.',true)}
+ busy=false;
+ if(pending){const p=pending;pending=null;save(...p)}
+}
+function setStatus(t,warn){const s=$('#status');s.textContent=t;s.className='status'+(warn?' warn':'')}
+
+/* ---------- date ---------- */
+function setDate(d){date=d;$('#date').value=d;$('#next').disabled=d>=today();fill();setStatus(days[d]?'Logged · '+nice(d):'Nothing logged for '+nice(d)+' yet',false)}
+$('#date').addEventListener('change',e=>{if(e.target.value)setDate(e.target.value)});
+$('#prev').addEventListener('click',()=>setDate(addDays(date,-1)));
+$('#next').addEventListener('click',()=>{if(date<today())setDate(addDays(date,1))});
+$('#date').max=today();
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+ ['day','trend','hist'].forEach(t=>$('#v-'+t).hidden=t!==b.dataset.tab);
+ if(b.dataset.tab==='trend')trends();
+ if(b.dataset.tab==='hist')history();
+}));
+$('#range').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.n;$('#range').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));trends()});
+
+/* ---------- trends ---------- */
+const avg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((p,c)=>p+c,0)/v.length:null};
+function windowVals(end,n,key){const out=[];for(let i=0;i<n;i++){const d=days[addDays(end,-i)];out.push(d?d[key]:null)}return out}
+function trends(){
+ const t=today();
+ const tile=(label,now,prev,fmt,lowerBetter=true)=>{
+  let ch='';
+  if(now!=null&&prev!=null){const diff=now-prev;if(Math.abs(diff)<0.05)ch='<em>Same as week before</em>';else{const better=lowerBetter?diff<0:diff>0;ch=`<em class="${better?'down':'up'}">${diff<0?'▼':'▲'} ${fmt(Math.abs(diff))} vs week before</em>`}}
+  else if(now!=null)ch='<em>No week before to compare</em>';
+  return `<div class="tile"><span>${label}</span><b>${now==null?'–':fmt(now)}</b>${ch}</div>`;
+ };
+ const f1=x=>x.toFixed(1);
+ const vSum=(end)=>{const a=windowVals(end,7,'vomit');return a.some(x=>x!=null)?a.reduce((p,c)=>p+(c||0),0):null};
+ const ks=Object.keys(days).filter(k=>days[k].vomit>0).sort();
+ const sinceV=ks.length?Math.round((parse(t)-parse(ks[ks.length-1]))/864e5):null;
+ $('#tiles').innerHTML=
+  tile('Ear itch, 7-day average',avg(windowVals(t,7,'ear')),avg(windowVals(addDays(t,-7),7,'ear')),f1)+
+  tile('Body itch, 7-day average',avg(windowVals(t,7,'skin')),avg(windowVals(addDays(t,-7),7,'skin')),f1)+
+  tile('Vomits, last 7 days',vSum(t),vSum(addDays(t,-7)),x=>String(Math.round(x)))+
+  `<div class="tile"><span>Days since last vomit</span><b>${sinceV==null?'–':sinceV}</b><em>${sinceV==null?'None logged':''}</em></div>`;
+ let h='<div class="row h"><span>Day</span><span>Ears</span><span>Body</span><span>Vomit</span></div>';
+ for(let i=0;i<range;i++){
+  const k=addDays(t,-i),d=days[k]||{};
+  const bar=(v,c)=>`<div class="bar ${c}" title="${v??'not logged'}"><i style="width:${v==null?0:Math.max(4,v/5*100)}%"></i></div>`;
+  h+=`<div class="row"><span>${esc(parse(k).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span>${bar(d.ear,'')}${bar(d.skin,'s')}<span class="vm">${d.vomit?'●'.repeat(Math.min(d.vomit,4)):''}</span></div>`;
+ }
+ $('#rows').innerHTML=h;
+ $('#lastdone').innerHTML=CLEAN.map(c=>{const n=since(c.id,t);const over=n==null||n>=c.every+(c.every>1?0:1);return `<label style="display:block"><b>${c.l}</b><small class="${over?'over':''}">${n==null?'Not logged yet':n===0?'Today':n+' day'+(n>1?'s':'')+' ago'} · aim every ${c.every===1?'day':c.every+' days'}</small></label>`}).join('');
+}
+
+/* ---------- history & export ---------- */
+const summary=d=>{
+ const p=[];
+ if(d.ear!=null)p.push('Ears '+d.ear+'/5');
+ if(d.skin!=null)p.push('Body itch '+d.skin+'/5');
+ if(d.food)p.push('Ate: '+d.food);
+ if(d.water)p.push('Water: '+d.water);
+ if(d.vomit)p.push('Vomited ×'+d.vomit);
+ if(d.energy)p.push('Energy: '+d.energy);
+ if(d.newfood)p.push('New food');
+ const c=CLEAN.filter(x=>d.clean?.[x.id]).map(x=>x.l);if(c.length)p.push('Cleaned: '+c.join(', '));
+ return p.join(' · ');
+};
+function history(){
+ const ks=Object.keys(days).sort().reverse();
+ $('#histnote').textContent=ks.length?ks.length+' day'+(ks.length>1?'s':'')+' logged'+(db?', synced':', on this device only'):'';
+ $('#hist').innerHTML=ks.length?ks.map(k=>{const d=days[k];return `<article><h3><span>${esc(nice(k))}</span><button data-go="${k}">Open</button></h3><p>${esc(summary(d)||'No details')}</p>${d.notes?`<p>${esc(d.notes)}</p>`:''}</article>`}).join(''):'<p class="note">No days logged yet. Start on the Daily log tab.</p>';
+}
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;setDate(b.dataset.go);document.querySelector('nav [data-tab=day]').click();window.scrollTo(0,0)});
+function csv(){
+ const cols=['date',...FIELDS.map(f=>f.id),...CLEAN.map(c=>'clean_'+c.id)];
+ const q=v=>{v=Array.isArray(v)?v.join('; '):v??'';v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return [cols.join(','),...Object.keys(days).sort().map(k=>{const d=days[k];return [k,...FIELDS.map(f=>q(d[f.id])),...CLEAN.map(c=>d.clean?.[c.id]?'yes':'')].join(',')})].join('\n');
+}
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy blocked'}setTimeout(()=>$('#copy').textContent='Copy CSV',2000)});
+$('#csv').addEventListener('click',()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));
+ a.download='cat-tracker-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+});
+
+/* ---------- start ---------- */
+setDate(date);
+const fallback=msg=>{local=true;try{days=JSON.parse(localStorage.getItem('cattracker-days')||'{}')}catch(e){days={}}setDate(date);setStatus(msg,true)};
+const cfg=window.TRACKER_CONFIG||{};
+if(!/^https:\/\/.+/.test(cfg.url||'')||!cfg.key||/PASTE/.test(cfg.key)){fallback('Not connected yet — add your Supabase details to config.js. Saving on this device only.')}
+else{
+ db={url:cfg.url.replace(/\/$/,''),h:{apikey:cfg.key}};
+ let first=true;
+ const pull=async()=>{
+  if(busy||timer)return;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
+  try{
+   const r=await fetch(db.url+'/rest/v1/days?select=id,data',{headers:db.h,signal:ctl.signal});
+   if(!r.ok)throw new Error(r.status);
+   const rows=await r.json(),next={};
+   for(const x of rows)if(x&&typeof x.id==='string'&&x.data&&typeof x.data==='object')next[x.id]=x.data;
+   if(busy||timer)return;
+   days=next;
+   const a=document.activeElement;
+   if(!(a&&a.closest('#form')&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')))fill();
+   if(first||!$('#status').classList.contains('warn'))setStatus(days[date]?'Synced · '+nice(date):'Nothing logged for '+nice(date)+' yet');
+   first=false;
+   if(!$('#v-trend').hidden)trends();
+   if(!$('#v-hist').hidden)history();
+  }catch(e){setStatus('Could not load the log — check your connection.',true)}
+  finally{clearTimeout(to)}
+ };
+ pull();
+ setInterval(()=>{if(!document.hidden)pull()},30000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+}
+}
+</script>
+</body>
+</html>
