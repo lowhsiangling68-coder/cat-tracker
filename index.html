@@ -79,6 +79,15 @@ textarea{min-height:84px;resize:vertical}
 .btn{border:2px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
 .btn.o{background:transparent;color:var(--ink)}
 .note{font-size:13px;color:var(--mute)}
+.flist{display:grid;gap:8px;margin-top:10px}
+.fi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.fi b{grid-column:1/4}.fi .fx{grid-column:4}
+.fi input,.fi select{height:44px;width:100%;border:2px solid var(--line);border-radius:10px;background:transparent;padding:0 8px;font-size:16px}
+.fx{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--mute)}
+.other{display:flex;gap:8px;margin-top:8px}
+.frow{padding:10px 0;border-bottom:1px solid var(--line)}
+.ftop{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}.ftop span{color:var(--mute);font-size:14px;flex:none}
+.frow small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -127,6 +136,10 @@ textarea{min-height:84px;resize:vertical}
       <div class="rows" id="rows"></div>
       <p class="note">Purple: ear scratching. Yellow: body itch. Red marks: vomiting episodes. 0 is none, 5 is constant.</p>
     </section>
+    <section class="card"><h2>Food by type</h2>
+      <div id="foodtrend"></div>
+      <p class="note">Itch is the average of the ear and body scores on days with a score. A difference is a hint to discuss with your vet, not proof.</p>
+    </section>
     <section class="card"><h2>Cleaning, last done</h2><div class="clean" id="lastdone"></div></section>
   </div>
 
@@ -150,8 +163,9 @@ const SECTIONS=[
   {id:'earlook',l:'How the ears look',k:'multi',o:['Clean','Waxy','Red','Dark discharge','Smelly','Swollen']},
   {id:'skinlook',l:'Skin & coat',k:'multi',o:['Normal','Scabs','Bald patch','Redness','Dandruff']}]},
  {t:'Food',f:[
-  {id:'food',l:'How much she ate',k:'one',o:['None','A little','About half','Most','All']},
-  {id:'foodwhat',l:'What she ate',k:'text',ph:'Brand, flavour, treats'},
+  {id:'foods',l:'What she ate (tap to add, once per serving)',k:'foods'},
+  {id:'food',l:'Appetite overall',k:'one',o:['None','A little','About half','Most','All']},
+  {id:'foodwhat',l:'Food notes',k:'text',ph:'Brand, flavour, anything unusual'},
   {id:'newfood',l:'New food or treat introduced today',k:'check'}]},
  {t:'Water',f:[
   {id:'water',l:'Water intake',k:'one',o:['Less than usual','Normal','More than usual']},
@@ -176,6 +190,8 @@ const CLEAN=[
  {id:'brush',l:'Brushed',every:3},
  {id:'nails',l:'Nails trimmed',every:14}
 ];
+const FOODS=[['Wet food','g'],['Dry kibbles','g'],['Chicken cube','pcs'],['Grass cube','pcs'],['Egg yolk','pcs'],['Wet food enzymes','scoop'],['Salmon oil','pump'],['Dental powder','scoop'],['Dental chews','pcs']];
+const UNITS=['g','pcs','scoop','pump','tsp','ml','can','pouch'];
 const FIELDS=SECTIONS.flatMap(s=>s.f);
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -192,6 +208,7 @@ let date=today(),days={},db=null,local=false,range=14;
 const ctl=f=>{
  if(f.k==='scale')return `<div class="scale">${[0,1,2,3,4,5].map(v=>`<button type="button" data-f="${f.id}" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div><div class="ends"><span>None</span><span>Constant</span></div>`;
  if(f.k==='one'||f.k==='multi')return `<div class="chips">${f.o.map(v=>`<button type="button" data-f="${f.id}" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('')}</div>`;
+ if(f.k==='foods')return `<div class="chips" id="foodadd"></div><div class="other" id="otherbox" hidden><input type="text" id="othername" maxlength="40" placeholder="Food name" aria-label="Other food name"><button type="button" class="btn" id="otheradd">Add</button></div><div class="flist" id="foodlist"></div>`;
  if(f.k==='count')return `<div class="count"><button type="button" class="icon" data-f="${f.id}" data-d="-1" aria-label="One less">−</button><output id="o-${f.id}">0</output><button type="button" class="icon" data-f="${f.id}" data-d="1" aria-label="One more">+</button></div>`;
  if(f.k==='text')return `<input type="text" id="i-${f.id}" data-f="${f.id}" placeholder="${esc(f.ph||'')}">`;
  if(f.k==='num')return `<input type="number" inputmode="numeric" min="0" id="i-${f.id}" data-f="${f.id}">`;
@@ -204,6 +221,27 @@ $('#form').innerHTML=SECTIONS.map(s=>`<section class="card"><h2>${s.t}</h2>${s.f
  +`<section class="card"><h2>Cleaning today</h2><div class="clean">${CLEAN.map(c=>`<label><input type="checkbox" data-c="${c.id}"><span>${c.l}<small id="ld-${c.id}"></small></span></label>`).join('')}</div></section>`;
 
 let cur={};
+const num=v=>{const n=+v;return v!=null&&v!==''&&isFinite(n)?n:null};
+const fmtn=n=>String(Math.round(n*10)/10);
+function knownFoods(){
+ const m=new Map(FOODS);
+ for(const d of Object.values(days))for(const x of (Array.isArray(d.foods)?d.foods:[]))if(x&&typeof x.type==='string'&&x.type&&!m.has(x.type))m.set(x.type,typeof x.unit==='string'?x.unit:'g');
+ return m;
+}
+function renderFoods(){
+ $('#foodadd').innerHTML=[...knownFoods().keys()].map(n=>`<button type="button" data-add="${esc(n)}">+ ${esc(n)}</button>`).join('')+'<button type="button" data-other>+ Other</button>';
+ const list=Array.isArray(cur.foods)?cur.foods:[];
+ $('#foodlist').innerHTML=list.length?list.map((x,i)=>{
+  const u=String(x.unit||''),us=UNITS.includes(u)||!u?UNITS:[...UNITS,u];
+  return `<div class="fi" data-i="${i}"><b>${esc(x.type)}</b><button type="button" class="fx" data-rm="${i}" aria-label="Remove ${esc(x.type)}">×</button><input type="number" inputmode="decimal" min="0" step="any" data-p="qty" value="${esc(x.qty??'')}" placeholder="Qty" aria-label="Quantity"><select data-p="unit" aria-label="Unit">${us.map(o=>`<option${o===u?' selected':''}>${esc(o)}</option>`).join('')}</select><input type="time" data-p="time" value="${esc(x.time||'')}" aria-label="Time given"></div>`}).join('')
+  :'<p class="note">Nothing added yet. Tap a food above, then fill in the amount.</p>';
+}
+function addFood(n){
+ const now=new Date(),time=date===today()?pad(now.getHours())+':'+pad(now.getMinutes()):'';
+ cur.foods=[...(Array.isArray(cur.foods)?cur.foods:[]),{type:n,qty:null,unit:knownFoods().get(n)||'g',time}];
+ renderFoods();commit();
+ const q=document.querySelector('#foodlist .fi:last-child input[data-p=qty]');if(q)q.focus();
+}
 function fill(){
  const d=days[date]||{};cur=JSON.parse(JSON.stringify(d));
  const act=document.activeElement;
@@ -213,6 +251,7 @@ function fill(){
   else if(f.k==='multi')document.querySelectorAll(`[data-f="${f.id}"][data-v]`).forEach(b=>b.setAttribute('aria-pressed',String((v||[]).includes(b.dataset.v))));
   else if(f.k==='count')$('#o-'+f.id).textContent=v||0;
   else if(f.k==='check')$('#i-'+f.id).checked=!!v;
+  else if(f.k==='foods')renderFoods();
   else{const el=$('#i-'+f.id);if(el!==act)el.value=v??''}
  }
  const c=d.clean||{};
@@ -236,6 +275,10 @@ function since(id,ref){
 
 $('#form').addEventListener('submit',e=>e.preventDefault());
 $('#form').addEventListener('click',e=>{
+ const ad=e.target.closest('[data-add]');if(ad){addFood(ad.dataset.add);return}
+ if(e.target.closest('[data-other]')){$('#otherbox').hidden=false;$('#othername').focus();return}
+ if(e.target.closest('#otheradd')){const n=$('#othername').value.trim().slice(0,40);if(n){$('#othername').value='';$('#otherbox').hidden=true;addFood(n)}return}
+ const rm=e.target.closest('[data-rm]');if(rm){cur.foods=(cur.foods||[]).filter((_,i)=>i!==+rm.dataset.rm);renderFoods();commit();return}
  const b=e.target.closest('button[data-f]');if(!b)return;
  const f=FIELDS.find(x=>x.id===b.dataset.f);
  if(f.k==='scale'){const v=+b.dataset.v;cur[f.id]=cur[f.id]===v?null:v}
@@ -244,8 +287,11 @@ $('#form').addEventListener('click',e=>{
  else if(f.k==='count'){cur[f.id]=Math.max(0,(cur[f.id]||0)+ +b.dataset.d)}
  commit();
 });
+$('#form').addEventListener('keydown',e=>{if(e.target.id==='othername'&&e.key==='Enter'){e.preventDefault();$('#otheradd').click()}});
 $('#form').addEventListener('input',e=>{
  const t=e.target;
+ const fi=t.closest('.fi');
+ if(fi){const i=+fi.dataset.i,p=t.dataset.p,a=(cur.foods||[]).map(x=>({...x}));if(!a[i]||!p)return;a[i][p]=p==='qty'?num(t.value):t.value;cur.foods=a;commit(p==='qty'?700:0);return}
  if(t.dataset.c){cur.clean={...(cur.clean||{}),[t.dataset.c]:t.checked};commit();return}
  const f=FIELDS.find(x=>x.id===t.dataset.f);if(!f)return;
  if(f.k==='check')cur[f.id]=t.checked;
@@ -332,15 +378,43 @@ function trends(){
   h+=`<div class="row"><span>${esc(parse(k).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span>${bar(d.ear,'')}${bar(d.skin,'s')}<span class="vm">${d.vomit?'●'.repeat(Math.min(d.vomit,4)):''}</span></div>`;
  }
  $('#rows').innerHTML=h;
+ foodTrend();
  $('#lastdone').innerHTML=CLEAN.map(c=>{const n=since(c.id,t);const over=n==null||n>=c.every+(c.every>1?0:1);return `<label style="display:block"><b>${c.l}</b><small class="${over?'over':''}">${n==null?'Not logged yet':n===0?'Today':n+' day'+(n>1?'s':'')+' ago'} · aim every ${c.every===1?'day':c.every+' days'}</small></label>`}).join('');
 }
 
+function foodTrend(){
+ const t=today(),ks=[];
+ for(let i=0;i<range;i++){const k=addDays(t,-i);if(days[k])ks.push(k)}
+ const itch=k=>{const d=days[k],v=[d.ear,d.skin].map(num).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ const st=new Map();
+ for(const k of ks)for(const x of (Array.isArray(days[k].foods)?days[k].foods:[])){
+  if(!x||typeof x.type!=='string'||!x.type)continue;
+  const s=st.get(x.type)||{days:new Set(),tot:{}};
+  s.days.add(k);const q=num(x.qty),u=String(x.unit||'');
+  if(q!=null)s.tot[u]=(s.tot[u]||0)+q;
+  st.set(x.type,s);
+ }
+ if(!st.size){$('#foodtrend').innerHTML='<p class="note">No foods logged in this period yet.</p>';return}
+ $('#foodtrend').innerHTML=[...st].sort((a,b)=>b[1].days.size-a[1].days.size).map(([n,s])=>{
+  const dn=s.days.size,tot=Object.entries(s.tot).map(([u,v])=>fmtn(v)+(u?' '+u:'')).join(' + ');
+  const per=Object.entries(s.tot).map(([u,v])=>fmtn(v/dn)+(u?' '+u:'')).join(' + ');
+  const on=avg([...s.days].map(itch)),off=avg(ks.filter(k=>!s.days.has(k)).map(itch));
+  const parts=[];
+  if(tot)parts.push(`Total ${tot} (about ${per} a day when given)`);
+  if(on!=null&&off!=null)parts.push(`Itch ${fmtn(on)} on these days vs ${fmtn(off)} without`);
+  else if(on!=null)parts.push(`Itch ${fmtn(on)} on these days`);
+  return `<div class="frow"><div class="ftop"><b>${esc(n)}</b><span>${dn} of ${ks.length} logged days</span></div><div class="bar"><i style="width:${Math.max(4,dn/ks.length*100)}%"></i></div>${parts.length?`<small>${esc(parts.join(' · '))}</small>`:''}</div>`;
+ }).join('');
+}
+
 /* ---------- history & export ---------- */
+const foodText=d=>(Array.isArray(d.foods)?d.foods:[]).filter(x=>x&&x.type).map(x=>[x.time,x.type,num(x.qty)!=null?num(x.qty)+(x.unit?' '+x.unit:''):''].filter(Boolean).join(' ')).join('; ');
 const summary=d=>{
  const p=[];
  if(d.ear!=null)p.push('Ears '+d.ear+'/5');
  if(d.skin!=null)p.push('Body itch '+d.skin+'/5');
- if(d.food)p.push('Ate: '+d.food);
+ const ft=foodText(d);if(ft)p.push('Food: '+ft);
+ if(d.food)p.push('Appetite: '+d.food);
  if(d.water)p.push('Water: '+d.water);
  if(d.vomit)p.push('Vomited ×'+d.vomit);
  if(d.energy)p.push('Energy: '+d.energy);
@@ -357,7 +431,7 @@ $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if
 function csv(){
  const cols=['date',...FIELDS.map(f=>f.id),...CLEAN.map(c=>'clean_'+c.id)];
  const q=v=>{v=Array.isArray(v)?v.join('; '):v??'';v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- return [cols.join(','),...Object.keys(days).sort().map(k=>{const d=days[k];return [k,...FIELDS.map(f=>q(d[f.id])),...CLEAN.map(c=>d.clean?.[c.id]?'yes':'')].join(',')})].join('\n');
+ return [cols.join(','),...Object.keys(days).sort().map(k=>{const d=days[k];return [k,...FIELDS.map(f=>q(f.k==='foods'?foodText(d):d[f.id])),...CLEAN.map(c=>d.clean?.[c.id]?'yes':'')].join(',')})].join('\n');
 }
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy blocked'}setTimeout(()=>$('#copy').textContent='Copy CSV',2000)});
 $('#csv').addEventListener('click',()=>{
