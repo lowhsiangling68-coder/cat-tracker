@@ -85,6 +85,7 @@ textarea{min-height:84px;resize:vertical}
 .fi input,.fi select{height:44px;width:100%;border:2px solid var(--line);border-radius:10px;background:transparent;padding:0 8px;font-size:16px}
 .fx{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--mute)}
 .other{display:flex;gap:8px;margin-top:8px}
+.wchart{width:100%;height:190px;display:block}.wchart text{fill:var(--mute);font:12px Nunito,system-ui,sans-serif}
 .frow{padding:10px 0;border-bottom:1px solid var(--line)}
 .ftop{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}.ftop span{color:var(--mute);font-size:14px;flex:none}
 .frow small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
@@ -132,6 +133,10 @@ textarea{min-height:84px;resize:vertical}
       <button data-n="90" aria-pressed="false">90 days</button>
     </div>
     <div class="tiles" id="tiles"></div>
+    <section class="card"><h2>Weight</h2>
+      <svg id="wchart" class="wchart" role="img" aria-label="Weight over time"></svg>
+      <p class="note" id="wnote"></p>
+    </section>
     <section class="card"><h2>Itch by day</h2>
       <div class="rows" id="rows"></div>
       <p class="note">Purple: ear scratching. Yellow: body itch. Red marks: vomiting episodes. 0 is none, 5 is constant.</p>
@@ -178,6 +183,8 @@ const SECTIONS=[
   {id:'energy',l:'Energy',k:'one',o:['Very low','Low','Normal','High']},
   {id:'mood',l:'Behaviour seen',k:'multi',o:['Playful','Affectionate','Hiding','Irritable','Restless','Vocal','Sleeping more']},
   {id:'stool',l:'Stool',k:'one',o:['Normal','Soft','Diarrhoea','Hard','None']}]},
+ {t:'Weight',f:[
+  {id:'weight',l:'Weight in kg (whenever you weigh her)',k:'num',dec:true,ph:'e.g. 4.25'}]},
  {t:'Meds & notes',f:[
   {id:'meds',l:'Medication or treatment given',k:'text',ph:'e.g. ear drops, antihistamine'},
   {id:'notes',l:'Other notes',k:'area'}]}
@@ -211,7 +218,7 @@ const ctl=f=>{
  if(f.k==='foods')return `<div class="chips" id="foodadd"></div><div class="other" id="otherbox" hidden><input type="text" id="othername" maxlength="40" placeholder="Food name" aria-label="Other food name"><button type="button" class="btn" id="otheradd">Add</button></div><div class="flist" id="foodlist"></div>`;
  if(f.k==='count')return `<div class="count"><button type="button" class="icon" data-f="${f.id}" data-d="-1" aria-label="One less">−</button><output id="o-${f.id}">0</output><button type="button" class="icon" data-f="${f.id}" data-d="1" aria-label="One more">+</button></div>`;
  if(f.k==='text')return `<input type="text" id="i-${f.id}" data-f="${f.id}" placeholder="${esc(f.ph||'')}">`;
- if(f.k==='num')return `<input type="number" inputmode="numeric" min="0" id="i-${f.id}" data-f="${f.id}">`;
+ if(f.k==='num')return `<input type="number" inputmode="${f.dec?'decimal':'numeric'}" min="0" step="any" id="i-${f.id}" data-f="${f.id}" placeholder="${esc(f.ph||'')}">`;
  if(f.k==='area')return `<textarea id="i-${f.id}" data-f="${f.id}"></textarea>`;
  return '';
 };
@@ -370,6 +377,7 @@ function trends(){
   tile('Ear itch, 7-day average',avg(windowVals(t,7,'ear')),avg(windowVals(addDays(t,-7),7,'ear')),f1)+
   tile('Body itch, 7-day average',avg(windowVals(t,7,'skin')),avg(windowVals(addDays(t,-7),7,'skin')),f1)+
   tile('Vomits, last 7 days',vSum(t),vSum(addDays(t,-7)),x=>String(Math.round(x)))+
+  (()=>{const p=weightPts(),l=p[p.length-1],d=p.length>1?l[1]-p[0][1]:null;return `<div class="tile"><span>Weight, latest</span><b>${l?kg(l[1])+' kg':'–'}</b><em>${d==null?(l?'One weigh-in in period':'None in this period'):(d>=0?'▲ ':'▼ ')+kg(Math.abs(d))+' kg in this period'}</em></div>`})()+
   `<div class="tile"><span>Days since last vomit</span><b>${sinceV==null?'–':sinceV}</b><em>${sinceV==null?'None logged':''}</em></div>`;
  let h='<div class="row h"><span>Day</span><span>Ears</span><span>Body</span><span>Vomit</span></div>';
  for(let i=0;i<range;i++){
@@ -379,9 +387,34 @@ function trends(){
  }
  $('#rows').innerHTML=h;
  foodTrend();
+ weightChart();
  $('#lastdone').innerHTML=CLEAN.map(c=>{const n=since(c.id,t);const over=n==null||n>=c.every+(c.every>1?0:1);return `<label style="display:block"><b>${c.l}</b><small class="${over?'over':''}">${n==null?'Not logged yet':n===0?'Today':n+' day'+(n>1?'s':'')+' ago'} · aim every ${c.every===1?'day':c.every+' days'}</small></label>`}).join('');
 }
 
+const kg=v=>String(Math.round(v*100)/100);
+function weightPts(){const t=today(),pts=[];for(let i=range-1;i>=0;i--){const k=addDays(t,-i),w=num(days[k]?.weight);if(w!=null&&w>0)pts.push([range-1-i,w,k])}return pts}
+function weightChart(){
+ const svg=$('#wchart'),pts=weightPts();
+ if(!pts.length){svg.style.display='none';svg.innerHTML='';$('#wnote').textContent='No weight logged in this period. Add it on the Daily log, under Weight.';return}
+ svg.style.display='';
+ const W=svg.clientWidth||320,H=190,L=46,R=16,T=16,B=26;
+ let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
+ if(hi-lo<0.2){const m=(hi+lo)/2;lo=m-0.1;hi=m+0.1}
+ const pd=(hi-lo)*0.15;lo-=pd;hi+=pd;
+ const x=i=>L+(range>1?i/(range-1):0.5)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ let g='';
+ for(let j=0;j<3;j++){const v=lo+(hi-lo)*j/2,yy=y(v).toFixed(1);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L-6}" y="${yy}" text-anchor="end" dominant-baseline="middle">${kg(v)}</text>`}
+ const dl=k=>esc(parse(k).toLocaleDateString(undefined,{day:'numeric',month:'short'}));
+ g+=`<text x="${L}" y="${H-6}">${dl(addDays(today(),-(range-1)))}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${dl(today())}</text>`;
+ if(pts.length>1)g+=`<path d="${pts.map((p,j)=>(j?'L':'M')+x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('')}" fill="none" stroke="var(--plum)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+ g+=pts.map(p=>`<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="4" fill="var(--plum)"><title>${dl(p[2])}: ${kg(p[1])} kg</title></circle>`).join('');
+ const l=pts[pts.length-1],lx=x(l[0]),ly=y(l[1]);
+ g+=`<text x="${lx>W-70?lx-8:lx+8}" y="${ly-10}" text-anchor="${lx>W-70?'end':'start'}" style="fill:var(--ink);font-weight:700">${kg(l[1])} kg</text>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+ const f=pts[0];
+ $('#wnote').textContent=pts.length>1?`${kg(f[1])} kg on ${nice(f[2])} → ${kg(l[1])} kg on ${nice(l[2])} (${l[1]-f[1]>=0?'+':'−'}${kg(Math.abs(l[1]-f[1]))} kg). ${pts.length} weigh-ins in this period.`:`One weigh-in in this period: ${kg(l[1])} kg on ${nice(l[2])}.`;
+}
+const wro=new ResizeObserver(()=>{if(!$('#v-trend').hidden)weightChart()});wro.observe($('#wchart'));
 function foodTrend(){
  const t=today(),ks=[];
  for(let i=0;i<range;i++){const k=addDays(t,-i);if(days[k])ks.push(k)}
@@ -418,6 +451,7 @@ const summary=d=>{
  if(d.water)p.push('Water: '+d.water);
  if(d.vomit)p.push('Vomited ×'+d.vomit);
  if(d.energy)p.push('Energy: '+d.energy);
+ if(num(d.weight)!=null)p.push('Weight '+kg(num(d.weight))+' kg');
  if(d.newfood)p.push('New food');
  const c=CLEAN.filter(x=>d.clean?.[x.id]).map(x=>x.l);if(c.length)p.push('Cleaned: '+c.join(', '));
  return p.join(' · ');
